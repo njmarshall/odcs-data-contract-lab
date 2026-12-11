@@ -31,3 +31,21 @@ with synthetic data, not production experience.
    works. Pin library versions.
 
 7. **One typo, two identical errors.** The schema reaches a property through two paths, so a misspelled key like `logicalTyp` was reported twice. The loader removes repeated messages and keeps their order.
+
+## Day 2 (harness)
+
+1. **DuckDB matches typed CSV columns by position, not name.** When the CSV is loaded
+   with the contract's column types, a renamed column loads silently into the wrong
+   slot unless the header is checked first. The harness checks the header before
+   loading.
+
+2. **Count the checks.** The harness builds 25 checks from the fintech contract, and a
+   test asserts that exact count, so a rule the builder silently skips is noticed.
+
+3. **One bad value can break more than one rule.** A negative amount on a captured
+   payment also breaks the settlement reconciliation. Failure reports need to help the
+   reader tell the cause from the side effect.
+
+4. **The same rule can be written two ways.** ODCS allows `unique: true` on a property
+   and also a SQL quality rule that checks the same thing. Both styles exist in this
+   contract. Teams need a style rule for which to use.
