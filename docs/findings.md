@@ -49,3 +49,7 @@ with synthetic data, not production experience.
 4. **The same rule can be written two ways.** ODCS allows `unique: true` on a property
    and also a SQL quality rule that checks the same thing. Both styles exist in this
    contract. Teams need a style rule for which to use.
+
+5. **The demo catches 6 of 7 breaking changes.** It misses `amounts_in_cents`: every
+   amount is wrong by 100 times, but the tables still agree with each other. A contract
+   checks that data is well formed and consistent, not that it is true.
