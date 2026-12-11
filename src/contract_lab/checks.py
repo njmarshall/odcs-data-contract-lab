@@ -28,6 +28,10 @@ class Check:
     sql: str
     operator: str
     expected: Any
+    # A readable rule name: the quality rule's name, or a short phrase for generated checks.
+    name: str = ""
+    # Returns a few offending rows. Only generated property checks have one.
+    sample_sql: str | None = None
 
 
 @dataclass(frozen=True)
@@ -37,30 +41,45 @@ class CheckResult:
     passed: bool
 
 
+SAMPLE_LIMIT = 5
+
+
 def _property_checks(table: str, prop: dict) -> list[Check]:
     col = prop["name"]
     t, c = _quote_ident(table), _quote_ident(col)
 
-    def zero(kind: str, sql: str) -> Check:
-        return Check(f"{table}.{col}.{kind}", table, col, kind, sql, "mustBe", 0)
+    def zero(kind: str, name: str, sql: str, bad_rows: str) -> Check:
+        """A check that counts bad rows; bad_rows is the WHERE clause that finds them."""
+        sample = f"SELECT * FROM {t} WHERE {bad_rows} LIMIT {SAMPLE_LIMIT}"
+        return Check(f"{table}.{col}.{kind}", table, col, kind, sql, "mustBe", 0, name, sample)
 
     checks = []
     if prop.get("required"):
-        checks.append(zero("required", f"SELECT COUNT(*) FROM {t} WHERE {c} IS NULL"))
-    if prop.get("unique"):
-        checks.append(zero("unique", f"SELECT COUNT({c}) - COUNT(DISTINCT {c}) FROM {t}"))
-    if prop.get("enum"):
-        values = ", ".join(_quote_str(str(e["value"])) for e in prop["enum"])
+        where = f"{c} IS NULL"
         checks.append(zero(
-            "enum",
-            f"SELECT COUNT(*) FROM {t} WHERE {c} IS NOT NULL AND {c} NOT IN ({values})",
+            "required", f"{col} must not be empty",
+            f"SELECT COUNT(*) FROM {t} WHERE {where}", where,
+        ))
+    if prop.get("unique"):
+        checks.append(zero(
+            "unique", f"{col} must be unique",
+            f"SELECT COUNT({c}) - COUNT(DISTINCT {c}) FROM {t}",
+            f"{c} IN (SELECT {c} FROM {t} GROUP BY {c} HAVING COUNT(*) > 1) ORDER BY {c}",
+        ))
+    if prop.get("enum"):
+        allowed = [str(e["value"]) for e in prop["enum"]]
+        values = ", ".join(_quote_str(v) for v in allowed)
+        where = f"{c} IS NOT NULL AND {c} NOT IN ({values})"
+        checks.append(zero(
+            "enum", f"{col} must be one of {', '.join(allowed)}",
+            f"SELECT COUNT(*) FROM {t} WHERE {where}", where,
         ))
     pattern = prop.get("logicalTypeOptions", {}).get("pattern")
     if pattern:
+        where = f"{c} IS NOT NULL AND NOT regexp_full_match({c}, {_quote_str(pattern)})"
         checks.append(zero(
-            "pattern",
-            f"SELECT COUNT(*) FROM {t} "
-            f"WHERE {c} IS NOT NULL AND NOT regexp_full_match({c}, {_quote_str(pattern)})",
+            "pattern", f"{col} must match {pattern}",
+            f"SELECT COUNT(*) FROM {t} WHERE {where}", where,
         ))
     return checks
 
@@ -70,7 +89,16 @@ def _quality_check(table: str, rule: dict) -> Check:
     if len(found) != 1:
         raise ValueError(f"quality rule {rule.get('id')!r} needs exactly one operator, found {found}")
     name = found[0]
-    return Check(rule["id"], table, None, "sql", rule["query"].strip(), name, rule[name])
+    return Check(
+        id=rule["id"],
+        table=table,
+        column=None,
+        kind="sql",
+        sql=rule["query"].strip(),
+        operator=name,
+        expected=rule[name],
+        name=rule.get("name") or rule["id"],
+    )
 
 
 def build_checks(contract: dict) -> list[Check]:

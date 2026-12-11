@@ -17,6 +17,7 @@ sys.path[:0] = [str(ROOT), str(ROOT / "src")]  # so the script runs without inst
 from contract_lab.checks import build_checks, run_checks  # noqa: E402
 from contract_lab.duckdb_runner import ContractDataError, load_tables  # noqa: E402
 from contract_lab.loader import load_contract, validate_contract  # noqa: E402
+from contract_lab.report import format_failure  # noqa: E402
 from demos.breaking_changes.scenarios import (  # noqa: E402
     HEADER_CHECK,
     ODCS_SCHEMA,
@@ -32,7 +33,7 @@ from generators.fintech import (  # noqa: E402
 
 CONTRACT_PATH = ROOT / "contracts" / "fintech" / "payments.odcs.yaml"
 REPORT_PATH = ROOT / "docs" / "breaking-change-demo.md"
-SHOW_FULL_MESSAGE = ["rename_amount_column", "negative_amount_captured"]
+SHOW_FULL_MESSAGE = ["rename_amount_column", "bad_currency", "negative_amount_captured"]
 
 
 @dataclass
@@ -72,20 +73,15 @@ def run_scenario(scenario: Scenario) -> Outcome:
             outcome.messages.append(f"ContractDataError: {e}")
             return outcome
 
-        # 3. Run every check built from the contract.
+        # 3. Run every check built from the contract. Format failures while the
+        #    connection is open, so sample rows can be read from the data.
         results = run_checks(con, build_checks(contract))
+        outcome.checks_run = len(results)
+        for r in results:
+            if not r.passed:
+                outcome.failures.add(r.check.id)
+                outcome.messages.append(format_failure(r, con))
         con.close()
-
-    outcome.checks_run = len(results)
-    for r in results:
-        if not r.passed:
-            outcome.failures.add(r.check.id)
-            outcome.messages.append(
-                f"check {r.check.id} failed\n"
-                f"  expected: {r.check.operator} {r.check.expected!r}\n"
-                f"  actual:   {r.actual!r}\n"
-                f"  sql:\n    " + r.check.sql.replace("\n", "\n    ")
-            )
     return outcome
 
 
@@ -132,7 +128,7 @@ def build_report(rows: list[tuple[Scenario, Outcome]]) -> str:
 
     for s, o in rows:
         if s.name in SHOW_FULL_MESSAGE:
-            lines += ["", f"## Full output: `{s.name}`", "", "```text", *o.messages, "```"]
+            lines += ["", f"## Full output: `{s.name}`", "", "```text", "\n\n".join(o.messages), "```"]
     return "\n".join(lines) + "\n"
 
 
@@ -146,7 +142,7 @@ def main() -> None:
     for s, o in rows:
         if s.name in SHOW_FULL_MESSAGE:
             print(f"\n--- {s.name} ---")
-            print("\n".join(o.messages))
+            print("\n\n".join(o.messages))
 
     REPORT_PATH.write_text(build_report(rows), encoding="utf-8")
     print(f"\nWrote {REPORT_PATH.relative_to(ROOT)}")

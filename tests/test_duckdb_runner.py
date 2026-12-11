@@ -54,13 +54,43 @@ def test_renamed_column_raises(fintech_data_dir, tmp_path):
     with pytest.raises(ContractDataError) as exc:
         load_tables(CONTRACT, tmp_path)
 
-    assert "'amount'" in str(exc.value)
-    assert "'amt'" in str(exc.value)
+    message = str(exc.value)
+    assert "missing column 'amount'" in message
+    assert "unexpected column 'amt'" in message
+    assert "looks like 'amount' was renamed to 'amt'" in message
 
 
 def test_dropped_column_raises(fintech_data_dir, tmp_path):
     header = (fintech_data_dir / "payments.csv").read_text().splitlines()[0]
     copy_with_header(fintech_data_dir, tmp_path, header.replace("currency,", ""))
 
-    with pytest.raises(ContractDataError, match="currency"):
+    with pytest.raises(ContractDataError, match="missing column 'currency'"):
         load_tables(CONTRACT, tmp_path)
+
+
+def test_reordered_columns_raise(fintech_data_dir, tmp_path):
+    header = (fintech_data_dir / "payments.csv").read_text().splitlines()[0]
+    copy_with_header(fintech_data_dir, tmp_path, header.replace("amount,currency", "currency,amount"))
+
+    with pytest.raises(ContractDataError) as exc:
+        load_tables(CONTRACT, tmp_path)
+
+    message = str(exc.value)
+    assert "columns out of order" in message
+    assert "missing column" not in message
+    assert "unexpected column" not in message
+
+
+def test_all_header_problems_in_one_message(fintech_data_dir, tmp_path):
+    header = (fintech_data_dir / "payments.csv").read_text().splitlines()[0]
+    new_header = header.replace("currency,", "").replace("status", "state") + ",note"
+    copy_with_header(fintech_data_dir, tmp_path, new_header)
+
+    with pytest.raises(ContractDataError) as exc:
+        load_tables(CONTRACT, tmp_path)
+
+    message = str(exc.value)
+    for problem in ("missing column 'currency'", "missing column 'status'",
+                    "unexpected column 'state'", "unexpected column 'note'"):
+        assert problem in message
+    assert "looks like" not in message  # two missing, two unexpected: no single rename

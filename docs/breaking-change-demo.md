@@ -22,18 +22,26 @@ for example a range or a comparison with yesterday's totals.
 ## Full output: `rename_amount_column`
 
 ```text
-ContractDataError: payments.csv: expected column 'amount' at position 3, found 'amt'
+ContractDataError: payments.csv header does not match the contract:
+  - missing column 'amount'
+  - unexpected column 'amt' (looks like 'amount' was renamed to 'amt')
 ```
 
 ## Full output: `negative_amount_captured`
 
 ```text
-check amount_positive failed
+FAILED amount_positive: Amount is greater than zero
+  table:    payments
+  column:   n/a (custom SQL rule)
   expected: mustBe 0
   actual:   1
   sql:
     SELECT COUNT(*) FROM payments WHERE amount <= 0
-check settlement_totals_reconcile failed
+  sample rows: not available for custom SQL rules
+
+FAILED settlement_totals_reconcile: Settlement totals match the sum of their captured payments
+  table:    settlements
+  column:   n/a (custom SQL rule)
   expected: mustBe 0
   actual:   1
   sql:
@@ -47,4 +55,20 @@ check settlement_totals_reconcile failed
     WHERE p.paid IS NULL
        OR p.paid <> s.total_amount
        OR p.n <> s.payment_count
+  sample rows: not available for custom SQL rules
+```
+
+## Full output: `bad_currency`
+
+```text
+FAILED payments.currency.enum: currency must be one of USD, CAD, EUR, GBP
+  table:    payments
+  column:   currency
+  expected: mustBe 0
+  actual:   1
+  sql:
+    SELECT COUNT(*) FROM "payments" WHERE "currency" IS NOT NULL AND "currency" NOT IN ('USD', 'CAD', 'EUR', 'GBP')
+  sample rows (1 shown, at most 5):
+    payment_id  merchant_id  amount  currency  status    created_at           settlement_id
+    PAY_100001  MER_1001     238.08  XYZ       CAPTURED  2026-11-02 19:46:29  SET_10006
 ```
