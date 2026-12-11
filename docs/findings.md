@@ -29,3 +29,5 @@ with synthetic data, not production experience.
 
 6. **Tool note.** DuckDB 2.0 removed `fetchone()` on relations. `con.execute(...)` still
    works. Pin library versions.
+
+7. **One typo, two identical errors.** The schema reaches a property through two paths, so a misspelled key like `logicalTyp` was reported twice. The loader removes repeated messages and keeps their order.
