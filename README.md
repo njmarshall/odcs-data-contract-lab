@@ -1,0 +1,34 @@
+# odcs-data-contract-lab
+
+An experiment with [ODCS](https://bitol-io.github.io/open-data-contract-standard/latest/)
+(Open Data Contract Standard) v3.2.0 data contracts, using synthetic healthcare and
+fintech data. A pytest harness loads each table into DuckDB and runs every
+contract rule as SQL. A GitHub Actions gate fails the build when data breaks a contract.
+
+**Status: work in progress.** This is a portfolio experiment with made up data.
+It is not production code and has not been used by any company.
+
+## What is here so far
+
+| Path | What it is |
+|---|---|
+| `schemas/odcs-json-schema-v3.2.0.json` | Official ODCS JSON Schema, pinned from the Bitol v3.2.0 release |
+| `contracts/fintech/payments.odcs.yaml` | Contract for payments and settlements, with five SQL quality rules |
+| `generators/fintech.py` | Synthetic data generator with a fixed seed |
+| `docs/findings.md` | What the contracts caught and missed, written as we build |
+
+Coming next: the pytest harness, the breaking change demo, the healthcare contract,
+and the CI gate.
+
+## Quick start
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+pip install -e ".[dev]"
+python generators/fintech.py
+```
+
+## License
+
+Apache 2.0. The ODCS JSON Schema in `schemas/` is from the Bitol project, also Apache 2.0.

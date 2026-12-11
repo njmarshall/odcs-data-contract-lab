@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+# Synthetic data is generated from a fixed seed, so it is not committed.
+data/
