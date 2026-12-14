@@ -53,3 +53,13 @@ with synthetic data, not production experience.
 5. **The demo catches 6 of 7 breaking changes.** It misses `amounts_in_cents`: every
    amount is wrong by 100 times, but the tables still agree with each other. A contract
    checks that data is well formed and consistent, not that it is true.
+
+## Day 3 (CI gate)
+
+1. **The gate works both ways.** It passes on `main` and fails on a branch where the
+   producer renames `amount` to `amt`.
+
+2. **One cause, many failures.** That one renamed column caused 14 failed tests and 28
+   errors in CI, because most tests load the same file. A reader has to dig to find the
+   single cause. A gate should fail fast on header errors so the build shows one clear
+   cause.
