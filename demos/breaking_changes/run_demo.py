@@ -120,10 +120,15 @@ def build_report(rows: list[tuple[Scenario, Outcome]]) -> str:
 
     lines += [
         "",
-        "`amounts_in_cents` is the honest limit. Every amount is wrong by 100 times,",
-        "but payments and settlements are still consistent with each other, so no rule",
-        "in the contract can see it. Catching it needs a rule about real-world values,",
-        "for example a range or a comparison with yesterday's totals.",
+        "Two scenarios show the honest limits. In `amounts_in_cents`, every amount is",
+        "wrong by 100 times, but payments and settlements are still consistent with each",
+        "other, so no rule in the contract can see it. Catching it needs a rule about",
+        "real-world values, for example a range or a comparison with yesterday's totals.",
+        "",
+        "In `currency_mismatch`, one payment's currency no longer matches its settlement.",
+        "Both codes are valid on their own, and no rule compares the two tables'",
+        "currencies, so all checks pass. Catching it needs a cross table rule that",
+        "compares currencies.",
     ]
 
     for s, o in rows:

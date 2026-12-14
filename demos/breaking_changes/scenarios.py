@@ -98,6 +98,15 @@ def amounts_in_cents(data_dir: Path, contract: dict) -> None:
         write_rows(path, columns, rows)
 
 
+def currency_mismatch(data_dir: Path, contract: dict) -> None:
+    """One captured payment changes to another valid currency. Its settlement does not."""
+    path = data_dir / "payments.csv"
+    columns, rows = read_rows(path)
+    row = first_with_status(rows, "CAPTURED")
+    row["currency"] = "EUR" if row["currency"] != "EUR" else "GBP"
+    write_rows(path, columns, rows)
+
+
 # --- What each scenario should trigger ------------------------------------------
 
 @dataclass(frozen=True)
@@ -153,5 +162,11 @@ SCENARIOS = [
         "every payment amount and settlement total x100 (dollars to cents)",
         amounts_in_cents,
         frozenset(),  # The honest limit: wrong by 100x, but internally consistent.
+    ),
+    Scenario(
+        "currency_mismatch",
+        "one CAPTURED payment currency changed to another valid code; its settlement keeps the old one",
+        currency_mismatch,
+        frozenset(),  # Prediction: every value is valid alone, and no rule compares currencies.
     ),
 ]
