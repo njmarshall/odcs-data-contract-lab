@@ -40,7 +40,11 @@ with synthetic data, not production experience.
    loading.
 
 2. **Count the checks.** The harness builds 25 checks from the fintech contract, and a
-   test asserts that exact count, so a rule the builder silently skips is noticed.
+   test asserts that exact count. This catches a regression, where a rule that used to
+   become a check stops becoming one. It does not catch rules the builder never handled.
+   Quality rules whose type is not sql, and property fields other than required, unique,
+   enum and pattern, are skipped without any message, and adding one leaves the count
+   unchanged. To see those, the builder would need to report what it skipped.
 
 3. **One bad value can break more than one rule.** A negative amount on a captured
    payment also breaks the settlement reconciliation. Failure reports need to help the
@@ -50,9 +54,18 @@ with synthetic data, not production experience.
    and also a SQL quality rule that checks the same thing. Both styles exist in this
    contract. Teams need a style rule for which to use.
 
-5. **The demo catches 6 of 7 breaking changes.** It misses `amounts_in_cents`: every
-   amount is wrong by 100 times, but the tables still agree with each other. A contract
-   checks that data is well formed and consistent, not that it is true.
+5. **The demo catches 6 of 8 breaking changes.** It misses `amounts_in_cents`: every
+   amount is wrong by 100 times, but the tables still agree with each other. The amount
+   description says the value is in the major unit, but no rule checks it. A documented
+   requirement is not a verified requirement. It also misses `currency_mismatch`: one
+   payment's currency no longer matches its settlement's, but both codes are in the enum
+   and no rule compares them. Each value is valid alone, and the contract has no rule for
+   how the values relate.
+
+6. **Allowed is not the same as tested.** The contract allows `USD`, but no row in the
+   generated data uses it. The generator picks one currency at random for each merchant,
+   and with this seed none of the 8 merchants got `USD`. Supporting a value in a
+   contract does not mean the test data uses it.
 
 ## Day 3 (CI gate)
 
