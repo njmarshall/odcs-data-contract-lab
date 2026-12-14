@@ -26,7 +26,7 @@ CURRENCIES = ["USD", "CAD", "EUR", "GBP"]
 START_DAY = date(2026, 11, 2)
 
 PAYMENT_COLUMNS = [
-    "payment_id", "merchant_id", "amount", "currency",
+    "payment_id", "merchant_id", "amt", "currency",
     "status", "created_at", "settlement_id",
 ]
 SETTLEMENT_COLUMNS = [
@@ -101,6 +101,8 @@ def write_csv(path: Path, columns: list[str], rows: list[dict]) -> None:
         writer.writeheader()
         for row in rows:
             # None becomes an empty cell, which DuckDB reads as NULL.
+            # Producer bug: the "amount" column ships under the header "amt".
+            row = {("amt" if k == "amount" else k): v for k, v in row.items()}
             writer.writerow({c: ("" if row[c] is None else row[c]) for c in columns})
 
 
