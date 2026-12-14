@@ -1,5 +1,7 @@
 # odcs-data-contract-lab
 
+[![Contract gate](https://github.com/njmarshall/odcs-data-contract-lab/actions/workflows/contract-gate.yml/badge.svg)](https://github.com/njmarshall/odcs-data-contract-lab/actions/workflows/contract-gate.yml)
+
 An experiment with [ODCS](https://bitol-io.github.io/open-data-contract-standard/latest/)
 (Open Data Contract Standard) v3.2.0 data contracts, using synthetic healthcare and
 fintech data. A pytest harness loads each table into DuckDB and runs every
