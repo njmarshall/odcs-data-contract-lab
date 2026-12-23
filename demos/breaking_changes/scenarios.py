@@ -11,10 +11,10 @@ errors raised before any check runs:
 """
 
 import csv
+from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
-from typing import Callable
 
 HEADER_CHECK = "header check"
 ODCS_SCHEMA = "ODCS schema validation"

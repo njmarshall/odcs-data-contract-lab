@@ -17,6 +17,8 @@ def check_header(contract_object: dict, csv_path) -> None:
     Names are compared first, then order, and every problem found goes in one message.
     """
     csv_path = Path(csv_path)
+    if not csv_path.is_file():
+        raise ContractDataError(f"{csv_path.name} is missing: no file at {csv_path}")
     with csv_path.open(newline="", encoding="utf-8") as f:
         found = next(csv.reader(f), [])
     expected = [p["name"] for p in contract_object["properties"]]
@@ -60,8 +62,17 @@ def _quote_str(value: str) -> str:
     return "'" + value.replace("'", "''") + "'"
 
 
+def row_count(con: duckdb.DuckDBPyConnection, table: str) -> int:
+    return con.execute(f"SELECT COUNT(*) FROM {_quote_ident(table)}").fetchone()[0]
+
+
 def load_tables(contract: dict, data_dir) -> duckdb.DuckDBPyConnection:
-    """Create one in-memory table per schema object, typed from the contract."""
+    """Create one in-memory table per schema object, typed from the contract.
+
+    Raises ContractDataError when a file is missing, has the wrong header, has a value
+    that does not fit the contract's type, or has no rows. An empty file must fail here:
+    every rule counts bad rows, so with zero rows every rule would pass.
+    """
     con = duckdb.connect()
     for obj in contract["schema"]:
         path = Path(data_dir) / f"{obj['name']}.csv"
@@ -70,8 +81,18 @@ def load_tables(contract: dict, data_dir) -> duckdb.DuckDBPyConnection:
             f"{_quote_str(p['name'])}: {_quote_str(p['physicalType'])}"
             for p in obj["properties"]
         )
-        con.execute(
-            f"CREATE TABLE {_quote_ident(obj['name'])} AS "
-            f"SELECT * FROM read_csv({_quote_str(str(path))}, header=true, columns={{{columns}}})"
-        )
+        table = _quote_ident(obj["name"])
+        try:
+            con.execute(
+                f"CREATE TABLE {table} AS "
+                f"SELECT * FROM read_csv({_quote_str(str(path))}, header=true, columns={{{columns}}})"
+            )
+        except duckdb.Error as e:
+            # The first paragraph says what is wrong; the rest is CSV reader settings.
+            reason = str(e).split("\n\n")[0]
+            raise ContractDataError(
+                f"{path.name} does not load with the contract's types:\n{reason}"
+            ) from e
+        if row_count(con, obj["name"]) == 0:
+            raise ContractDataError(f"{path.name} has a header but no rows")
     return con

@@ -85,7 +85,7 @@ def generate(seed: int = SEED) -> tuple[list[dict], list[dict]]:
             "settlement_id": settlement_id,
             "merchant_id": merchant_id,
             "currency": currency,
-            "total_amount": sum((r["amount"] for r in rows), Decimal("0")),
+            "total_amount": sum((r["amount"] for r in rows), Decimal(0)),
             # Paid out the next day.
             "settled_date": (day + timedelta(days=1)).isoformat(),
             "payment_count": len(rows),
