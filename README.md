@@ -29,8 +29,9 @@ It is not production code and has not been used by any company.
 
 Every push runs `python -m contract_lab.gate` in GitHub Actions
 (`.github/workflows/contract-gate.yml`). It reads the files in `data/fintech/`. The build
-fails if a file is missing, is empty, has the wrong columns or types, or breaks a supported
-rule. The pytest suite then tests the harness itself, using its own fresh data.
+fails if a file is missing, is empty, has the wrong columns, has a value that cannot be
+converted to the contract's type, or breaks a supported rule. The pytest suite then tests
+the harness itself, using its own fresh data.
 
 The two runs below are from before the gate read delivered files. At that time the tests
 checked freshly generated data, so the red run comes from a change in the generator.
@@ -47,6 +48,7 @@ checked freshly generated data, so the red run comes from a change in the genera
 - Only the fintech contract is built so far.
 - Contracts check structure and consistency, not truth. The demo shows a change that
   every rule misses: see [docs/breaking-change-demo.md](docs/breaking-change-demo.md).
+- An amount with more than two decimals is rounded when it loads, so the gate does not catch it yet.
 - Failures from custom SQL quality rules show the rule's result but no sample rows.
 - The comparison with the Data Contract CLI is not done yet.
 
