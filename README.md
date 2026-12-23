@@ -33,12 +33,9 @@ fails if a file is missing, is empty, has the wrong columns, has a value that ca
 converted to the contract's type, or breaks a supported rule. The pytest suite then tests
 the harness itself, using its own fresh data.
 
-The two runs below are from before the gate read delivered files. At that time the tests
-checked freshly generated data, so the red run comes from a change in the generator.
-
-- [Green run on `main`](https://github.com/njmarshall/odcs-data-contract-lab/actions/runs/49200803657):
+- [Green run on `main`](https://github.com/njmarshall/odcs-data-contract-lab/actions/runs/51274357171):
   the data matches the contract and the gate passes.
-- [Red run on `demo/broken-producer`](https://github.com/njmarshall/odcs-data-contract-lab/actions/runs/49200906484):
+- [Red run on `demo/bad-delivery`](https://github.com/njmarshall/odcs-data-contract-lab/actions/runs/51273221913):
   the producer renames `amount` to `amt` and the gate fails. This red run is on purpose,
   to show the gate catching a breaking change. That branch will not be merged.
 
@@ -46,7 +43,7 @@ checked freshly generated data, so the red run comes from a change in the genera
 
 - The data is synthetic. Nothing here has run against real production data.
 - Only the fintech contract is built so far.
-- Contracts check structure and consistency, not truth. The demo shows a change that
+- A documented requirement is not a verified requirement. The demo shows two changes that
   every rule misses: see [docs/breaking-change-demo.md](docs/breaking-change-demo.md).
 - An amount with more than two decimals is rounded when it loads, so the gate does not catch it yet.
 - Failures from custom SQL quality rules show the rule's result but no sample rows.
