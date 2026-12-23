@@ -1,4 +1,4 @@
-payment_id,merchant_id,amount,currency,status,created_at,settlement_id
+payment_id,merchant_id,amt,currency,status,created_at,settlement_id
 PAY_100001,MER_1001,238.08,GBP,CAPTURED,2026-11-02 19:46:29,SET_10006
 PAY_100002,MER_1002,295.41,GBP,CAPTURED,2026-11-02 19:54:35,SET_10011
 PAY_100003,MER_1000,330.96,EUR,CAPTURED,2026-11-02 20:14:05,SET_10001
