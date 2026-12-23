@@ -7,7 +7,7 @@ the fintech contract: ODCS schema validation, header check, and all SQL checks.
 | Scenario | What changed | Expected | Caught by | Result |
 |---|---|---|---|---|
 | `rename_amount_column` | payments header `amount` renamed to `amt` | `header check` | `header check` | **CAUGHT** |
-| `negative_amount_captured` | one CAPTURED payment set to -25.00 | `amount_positive`, `settlement_totals_reconcile` | `amount_positive`, `settlement_totals_reconcile` | **CAUGHT (cause + side effect)** |
+| `negative_amount_captured` | one CAPTURED payment set to -25.00 | `payments.amount.exclusiveMinimum`, `settlement_totals_reconcile` | `payments.amount.exclusiveMinimum`, `settlement_totals_reconcile` | **CAUGHT (cause + side effect)** |
 | `duplicate_payment_id` | one FAILED payment row sent twice | `no_duplicate_payment_ids`, `payments.payment_id.unique` | `no_duplicate_payment_ids`, `payments.payment_id.unique` | **CAUGHT** |
 | `bad_currency` | one payment currency set to `XYZ` | `payments.currency.enum` | `payments.currency.enum` | **CAUGHT** |
 | `one_cent_drift` | one CAPTURED payment amount + 0.01 | `settlement_totals_reconcile` | `settlement_totals_reconcile` | **CAUGHT** |
@@ -17,8 +17,10 @@ the fintech contract: ODCS schema validation, header check, and all SQL checks.
 
 Two scenarios show the honest limits. In `amounts_in_cents`, every amount is
 wrong by 100 times, but payments and settlements are still consistent with each
-other, so no rule in the contract can see it. Catching it needs a rule about
-real-world values, for example a range or a comparison with yesterday's totals.
+other. The contract has a maximum of 1,000,000 for `amount`, but the largest wrong
+amount is only 49,665.00, so the maximum does not see it. A limit catches this
+mistake only when it is close to the real data. A comparison with yesterday's
+totals is another way.
 
 In `currency_mismatch`, one payment's currency no longer matches its settlement.
 Both codes are valid on their own, and no rule compares the two tables'
@@ -36,14 +38,16 @@ ContractDataError: payments.csv header does not match the contract:
 ## Full output: `negative_amount_captured`
 
 ```text
-FAILED amount_positive: Amount is greater than zero
+FAILED payments.amount.exclusiveMinimum: amount must be greater than 0
   table:    payments
-  column:   n/a (custom SQL rule)
+  column:   amount
   expected: mustBe 0
   actual:   1
   sql:
-    SELECT COUNT(*) FROM payments WHERE amount <= 0
-  sample rows: not available for custom SQL rules
+    SELECT COUNT(*) FROM "payments" WHERE "amount" <= 0
+  sample rows (1 shown, at most 5):
+    payment_id  merchant_id  amount  currency  status    created_at           settlement_id
+    PAY_100001  MER_1001     -25.00  GBP       CAPTURED  2026-11-02 19:46:29  SET_10006
 
 FAILED settlement_totals_reconcile: Settlement totals match the sum of their captured payments
   table:    settlements

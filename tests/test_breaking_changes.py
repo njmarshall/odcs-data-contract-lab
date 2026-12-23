@@ -19,8 +19,8 @@ def test_scenario_fails_expected_checks(scenario):
 def test_amounts_in_cents_is_not_caught():
     # A documented limit, not a bug. Switching from dollars to cents makes every
     # amount 100 times too big, but payments and settlements still agree with each
-    # other, so every rule in the contract passes. This test pins that limit so a
-    # future rule that catches it shows up as a deliberate change.
+    # other, and the largest wrong amount (49,665.00) is under the maximum of
+    # 1,000,000. This test pins that limit so a change that catches it is deliberate.
     [scenario] = [s for s in SCENARIOS if s.name == "amounts_in_cents"]
     outcome = run_scenario(scenario)
 

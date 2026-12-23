@@ -9,7 +9,7 @@ from contract_lab.report import NO_SAMPLE_FOR_SQL, format_failure
 from demos.breaking_changes.run_demo import CONTRACT_PATH, write_clean_data
 from demos.breaking_changes.scenarios import (
     bad_currency,
-    negative_amount_captured,
+    one_cent_drift,
     rename_amount_column,
 )
 
@@ -49,11 +49,11 @@ def test_bad_currency_message(contract, tmp_path):
 
 
 def test_custom_sql_rule_has_no_sample_rows(contract, tmp_path):
-    apply_scenario(negative_amount_captured, tmp_path, contract)
+    apply_scenario(one_cent_drift, tmp_path, contract)
 
-    message = failure_message(contract, tmp_path, "amount_positive")
+    message = failure_message(contract, tmp_path, "settlement_totals_reconcile")
 
-    assert "Amount is greater than zero" in message
+    assert "Settlement totals match" in message
     assert NO_SAMPLE_FOR_SQL in message
 
 

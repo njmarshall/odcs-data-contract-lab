@@ -11,7 +11,12 @@ import argparse
 import sys
 from pathlib import Path
 
-from contract_lab.checks import build_checks, run_checks
+from contract_lab.checks import (
+    UnsupportedRuleError,
+    build_checks,
+    run_checks,
+    text_rules,
+)
 from contract_lab.duckdb_runner import ContractDataError, load_tables, row_count
 from contract_lab.loader import ContractSchemaError, load_and_validate
 from contract_lab.report import format_failure
@@ -31,20 +36,26 @@ def run_gate(contract_path, data_dir=None) -> int:
     """Check one delivery, print the result, and return the exit code."""
     try:
         contract = load_and_validate(contract_path)
+        checks = build_checks(contract)
         data_dir = Path(data_dir) if data_dir else delivery_dir(contract)
         con = load_tables(contract, data_dir)
-    except (ContractSchemaError, ContractDataError) as e:
+    except (ContractSchemaError, UnsupportedRuleError, ContractDataError) as e:
         print(f"GATE FAILED\n\n{e}")
+        return 1
+    except FileNotFoundError as e:
+        print(f"GATE FAILED\n\nfile not found: {e.filename}")
         return 1
 
     with con:
-        results = run_checks(con, build_checks(contract))
+        results = run_checks(con, checks)
         failures = [format_failure(r, con) for r in results if not r.passed]
         counts = ", ".join(
             f"{obj['name']} {row_count(con, obj['name'])} rows" for obj in contract["schema"]
         )
 
     print(f"Checked {data_dir}: {counts}, {len(results)} checks")
+    for rule in text_rules(contract):
+        print(f"Not checked, written for people: {rule}")
     if failures:
         print(f"\nGATE FAILED: {len(failures)} of {len(results)} checks\n")
         print("\n\n".join(failures))
