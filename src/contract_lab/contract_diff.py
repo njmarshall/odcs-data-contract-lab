@@ -11,30 +11,42 @@ makes the change visible, so a person can decide whether it is right.
 """
 
 import sys
+from collections import Counter
 
 from contract_lab.loader import ContractSchemaError, load_and_validate
 
+ORDER = ".(order)"
+
 
 def flatten(value, path="") -> dict[str, object]:
-    """One entry per value. List items are named by name, id or value, not by position."""
+    """One entry per value. List items are named by name, id or value, not by position.
+
+    Each list also gets an entry with the order of its names, because order can matter:
+    the gate checks the columns of a file in the contract's order.
+    """
+    flat = {}
     if isinstance(value, dict):
         items = value.items()
     elif isinstance(value, list):
-        items = [(_label(item, i), item) for i, item in enumerate(value)]
+        items = list(zip(_labels(value), value))
+        flat[f"{path}{ORDER}"] = [label for label, _ in items]
     else:
         return {path: value}
-    flat = {}
     for key, item in items:
         flat.update(flatten(item, f"{path}.{key}" if path else str(key)))
     return flat
 
 
-def _label(item, position: int):
-    if isinstance(item, dict):
-        for key in ("name", "id", "value"):
-            if key in item:
-                return item[key]
-    return position
+def _labels(items: list) -> list:
+    """A label for each item. A repeated name gets #2, #3, so no item hides another."""
+    labels, seen = [], Counter()
+    for position, item in enumerate(items):
+        label = position
+        if isinstance(item, dict):
+            label = next((item[k] for k in ("name", "id", "value") if k in item), position)
+        seen[label] += 1
+        labels.append(label if seen[label] == 1 else f"{label}#{seen[label]}")
+    return labels
 
 
 def changes(old: dict, new: dict) -> list[str]:
@@ -42,6 +54,14 @@ def changes(old: dict, new: dict) -> list[str]:
     lines = []
     for path in dict.fromkeys([*before, *after]):
         if path == "version":
+            continue
+        if path.endswith(ORDER):
+            # Added and removed items are listed below. Here only a new order counts.
+            old_order, new_order = before.get(path, []), after.get(path, [])
+            kept = [x for x in old_order if x in new_order]
+            moved = [x for x in new_order if x in old_order]
+            if kept != moved:
+                lines.append(f"reordered {path.removesuffix(ORDER)}: {kept} -> {moved}")
             continue
         if path not in after:
             lines.append(f"removed  {path}: {before[path]}")

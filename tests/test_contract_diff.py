@@ -2,7 +2,8 @@
 
 import pytest
 
-from contract_lab.contract_diff import compare
+from contract_lab.contract_diff import changes, compare
+from contract_lab.loader import load_and_validate
 from demos.breaking_changes.run_demo import CONTRACT_PATH
 
 
@@ -17,6 +18,20 @@ def edited(tmp_path, *edits):
 
 
 NEW_VERSION = ("version: 1.", "version: 9.")
+
+
+def test_swapped_columns_are_a_change():
+    old, new = load_and_validate(CONTRACT_PATH), load_and_validate(CONTRACT_PATH)
+    columns = new["schema"][0]["properties"]
+    columns[0], columns[1] = columns[1], columns[0]
+    assert any(line.startswith("reordered schema.payments.properties:") for line in changes(old, new))
+
+
+def test_rule_with_a_repeated_name_is_a_change():
+    old, new = load_and_validate(CONTRACT_PATH), load_and_validate(CONTRACT_PATH)
+    rules = new["schema"][0]["quality"]
+    rules.insert(0, dict(rules[0], query="SELECT 0"))
+    assert any("#2" in line for line in changes(old, new))
 
 
 def test_same_contract_passes(capsys):

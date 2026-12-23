@@ -77,28 +77,56 @@ def _first_few(lines: list[str], limit: int = 5) -> str:
     return "\n".join(f"  - {line}" for line in lines[:limit] + more)
 
 
+def _text_form(physical_type: str) -> str | None:
+    """How a value must be written so that loading it changes nothing.
+
+    Returns a regular expression, "" when any text is kept as it is, or None when the
+    harness does not know the type.
+    """
+    kind = physical_type.upper().replace(" ", "")
+    if re.fullmatch(r"(VARCHAR|TEXT|STRING)(\(\d+\))?", kind):
+        return ""
+    if re.fullmatch(r"TINYINT|SMALLINT|INTEGER|INT|BIGINT", kind):
+        return r"[+-]?\d+"
+    decimal = re.fullmatch(r"(?:DECIMAL|NUMERIC)\(\d+(?:,(\d+))?\)", kind)
+    if decimal:
+        # Up to `scale` decimals. More are allowed only if they are zeros.
+        scale = int(decimal.group(1) or 0)
+        return rf"[+-]?(\d+(\.\d{{0,{scale}}}0*)?|\.\d{{1,{scale or 1}}}0*)"
+    if kind == "DATE":
+        return r"\d{4}-\d{2}-\d{2}"
+    if kind == "TIMESTAMP":
+        # No time zone offset: DuckDB would move the time to UTC. At most microseconds.
+        return r"\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2}(\.\d{1,6}0*)?)?Z?"
+    return None
+
+
 def check_nothing_changed(con: duckdb.DuckDBPyConnection, obj: dict, csv_path: Path) -> None:
     """Fail when loading changed a value: 238.084 becomes 238.08 in a DECIMAL(12,2).
 
-    DuckDB rounds without a message, so the text in the file is compared with the type.
+    DuckDB rounds and cuts without a message, so the text in the file is checked
+    against the way each type must be written.
     """
     text = f"read_csv({_quote_str(str(csv_path))}, header=true, all_varchar=true)"
     problems = []
     for prop in obj["properties"]:
         col, kind = _quote_ident(prop["name"]), prop["physicalType"]
-        if re.match(r"(DECIMAL|NUMERIC)\b", kind, re.IGNORECASE):
-            changed = f"TRY_CAST({col} AS DECIMAL(38,18)) <> TRY_CAST({col} AS {kind})"
-            loaded = f"CAST(TRY_CAST({col} AS {kind}) AS VARCHAR)"
-        elif kind.upper().startswith("TIMESTAMP"):
-            changed = f"{col} NOT LIKE '%:%'"  # a date with no time would become midnight
-            loaded = f"CAST(TRY_CAST({col} AS {kind}) AS VARCHAR)"
-        else:
+        form = _text_form(kind)
+        if form is None:
+            raise ContractDataError(
+                f"{csv_path.name}: cannot check that {prop['name']} loads unchanged, "
+                f"because the harness does not know the type {kind}"
+            )
+        if not form:
             continue
-        rows = con.execute(f"SELECT {col}, {loaded} FROM {text} WHERE {changed}").fetchall()
+        rows = con.execute(
+            f"SELECT {col}, CAST(TRY_CAST({col} AS {kind}) AS VARCHAR) FROM {text} "
+            f"WHERE NOT regexp_full_match({col}, {_quote_str(form)})"
+        ).fetchall()
         problems += [f"{prop['name']}: {was} would become {now}" for was, now in rows]
     if problems:
         raise ContractDataError(
-            f"{csv_path.name} has values that change when they load:\n" + _first_few(problems)
+            f"{csv_path.name} has values that may change when they load:\n" + _first_few(problems)
         )
 
 

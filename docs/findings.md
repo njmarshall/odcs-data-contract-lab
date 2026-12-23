@@ -117,3 +117,9 @@ with synthetic data, not production experience.
 
 7. **Loading changed values without a message.** 238.084 became 238.08. The gate now compares the
    text in the file with the loaded value.
+
+8. **A review found gaps in the new checks.** The change check missed swapped columns and a new
+   rule with a repeated name. The load check missed 4.4 in a whole number column, a time in a date
+   column, a time zone offset, and nanoseconds. Three broken contracts crashed with a Python error.
+   All are fixed and have tests. The first version of each check passed its own tests, so a second
+   review was needed.

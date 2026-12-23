@@ -47,7 +47,11 @@ def run_gate(contract_path, data_dir=None) -> int:
         return 1
 
     with con:
-        results = run_checks(con, checks)
+        try:
+            results = run_checks(con, checks)
+        except UnsupportedRuleError as e:
+            print(f"GATE FAILED\n\n{e}")
+            return 1
         failures = [format_failure(r, con) for r in results if not r.passed]
         counts = ", ".join(
             f"{obj['name']} {row_count(con, obj['name'])} rows" for obj in contract["schema"]

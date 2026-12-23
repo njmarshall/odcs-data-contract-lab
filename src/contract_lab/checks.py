@@ -113,20 +113,18 @@ def _property_checks(table: str, prop: dict) -> list[Check]:
     return checks
 
 
-def _quality_check(table: str, rule: dict) -> Check:
-    found = [name for name in OPERATORS if name in rule]
-    if len(found) != 1:
-        raise ValueError(f"quality rule {rule.get('id')!r} needs exactly one operator, found {found}")
-    name = found[0]
+def _quality_check(table: str, rule: dict, number: int) -> Check:
+    name = next(name for name in OPERATORS if name in rule)  # the ODCS schema requires exactly one
+    check_id = rule.get("id") or f"{table}.sql_rule_{number}"  # ODCS does not require an id
     return Check(
-        id=rule["id"],
+        id=check_id,
         table=table,
         column=None,
         kind="sql",
         sql=rule["query"].strip(),
         operator=name,
         expected=rule[name],
-        name=rule.get("name") or rule["id"],
+        name=rule.get("name") or check_id,
     )
 
 
@@ -137,7 +135,9 @@ def _rule_name(rule: dict) -> str:
 def unsupported_rules(contract: dict) -> list[str]:
     """Every rule in the contract that this harness cannot run, one line each."""
     found = ["slaProperties"] if contract.get("slaProperties") else []
-    for obj in contract["schema"]:
+    if not contract.get("schema"):
+        found.append("no schema section, so there is nothing to check")
+    for obj in contract.get("schema", []):
         table = obj["name"]
         for rule in obj.get("quality", []):
             kind = rule.get("type", "library")  # library is the ODCS default
@@ -147,6 +147,8 @@ def unsupported_rules(contract: dict) -> list[str]:
             found.append(f"{table}: relationships")
         for prop in obj.get("properties", []):
             where = f"{table}.{prop['name']}"
+            if not prop.get("physicalType"):
+                found.append(f"{where}: no physicalType")
             for rule in prop.get("quality", []):
                 if rule.get("type") != "text":
                     found.append(f"{where}: quality rule '{_rule_name(rule)}' on a column")
@@ -192,9 +194,9 @@ def build_checks(contract: dict) -> list[Check]:
         table = obj["name"]
         for prop in obj.get("properties", []):
             checks.extend(_property_checks(table, prop))
-        for rule in obj.get("quality", []):
+        for number, rule in enumerate(obj.get("quality", []), start=1):
             if rule.get("type") == "sql":
-                checks.append(_quality_check(table, rule))
+                checks.append(_quality_check(table, rule, number))
     return checks
 
 
@@ -202,7 +204,12 @@ def run_checks(con: duckdb.DuckDBPyConnection, checks: list[Check]) -> list[Chec
     """Run each check's SQL and compare the single value it returns."""
     results = []
     for check in checks:
-        actual = con.execute(check.sql).fetchone()[0]
-        passed = OPERATORS[check.operator](actual, check.expected)
+        try:
+            row = con.execute(check.sql).fetchone()
+            actual = row[0]
+            passed = OPERATORS[check.operator](actual, check.expected)
+        except (duckdb.Error, TypeError) as e:
+            reason = str(e).split("\n")[0]
+            raise UnsupportedRuleError(f"Rule '{check.id}' could not run: {reason}") from e
         results.append(CheckResult(check, actual, passed))
     return results
