@@ -14,17 +14,17 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT), str(ROOT / "src")]  # so the script runs without installing
 
-from contract_lab.checks import build_checks, run_checks  # noqa: E402
-from contract_lab.duckdb_runner import ContractDataError, load_tables  # noqa: E402
-from contract_lab.loader import load_contract, validate_contract  # noqa: E402
-from contract_lab.report import format_failure  # noqa: E402
-from demos.breaking_changes.scenarios import (  # noqa: E402
+from contract_lab.checks import build_checks, run_checks
+from contract_lab.duckdb_runner import ContractDataError, load_tables
+from contract_lab.loader import load_contract, validate_contract
+from contract_lab.report import format_failure
+from demos.breaking_changes.scenarios import (
     HEADER_CHECK,
     ODCS_SCHEMA,
     SCENARIOS,
     Scenario,
 )
-from generators.fintech import (  # noqa: E402
+from generators.fintech import (
     PAYMENT_COLUMNS,
     SETTLEMENT_COLUMNS,
     generate,

@@ -39,14 +39,14 @@ def test_clean_data_passes_every_check(fintech_data_dir):
 @pytest.mark.parametrize(
     "update, expected_failure",
     [
-        ("UPDATE payments SET merchant_id = NULL WHERE payment_id = "
-         "(SELECT MIN(payment_id) FROM payments)", "payments.merchant_id.required"),
-        ("UPDATE payments SET currency = 'XYZ' WHERE payment_id = "
-         "(SELECT MIN(payment_id) FROM payments)", "payments.currency.enum"),
-        ("UPDATE payments SET payment_id = 'BAD_1' WHERE payment_id = "
-         "(SELECT MIN(payment_id) FROM payments)", "payments.payment_id.pattern"),
-        ("UPDATE payments SET amount = -5.00 WHERE payment_id = "
-         "(SELECT MIN(payment_id) FROM payments WHERE status = 'FAILED')", "amount_positive"),
+        (("UPDATE payments SET merchant_id = NULL WHERE payment_id = "
+         "(SELECT MIN(payment_id) FROM payments)"), "payments.merchant_id.required"),
+        (("UPDATE payments SET currency = 'XYZ' WHERE payment_id = "
+         "(SELECT MIN(payment_id) FROM payments)"), "payments.currency.enum"),
+        (("UPDATE payments SET payment_id = 'BAD_1' WHERE payment_id = "
+         "(SELECT MIN(payment_id) FROM payments)"), "payments.payment_id.pattern"),
+        (("UPDATE payments SET amount = -5.00 WHERE payment_id = "
+         "(SELECT MIN(payment_id) FROM payments WHERE status = 'FAILED')"), "amount_positive"),
     ],
     ids=["null_merchant", "bad_currency", "bad_payment_id", "negative_amount"],
 )
