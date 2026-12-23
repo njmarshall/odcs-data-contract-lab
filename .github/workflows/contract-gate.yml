@@ -30,10 +30,12 @@ jobs:
       - name: Validate contracts against ODCS v3.2.0
         run: pytest -v tests/test_contracts_valid.py
 
-      - name: Generate synthetic data
-        run: python generators/fintech.py
+      # Checks the committed files in data/fintech. Do not run the generator before
+      # this step: it would replace a bad delivery with clean data.
+      - name: Check the delivered data files
+        run: python -m contract_lab.gate
 
-      - name: Run contract checks
+      - name: Test the harness
         run: pytest -v
 
       - name: Breaking change demo

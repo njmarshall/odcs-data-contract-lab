@@ -76,3 +76,17 @@ with synthetic data, not production experience.
    errors in CI, because most tests load the same file. A reader has to dig to find the
    single cause. A gate should fail fast on header errors so the build shows one clear
    cause.
+
+## Day 4 (review of the gate)
+
+1. **The gate was not reading the delivered files.** The tests made their own clean data on
+   every run. With a renamed column and an `XYZ` currency in `data/fintech/payments.csv`,
+   all 55 tests still passed. The gate tested the generator, not a delivery. Now
+   `contract_lab.gate` reads the committed files, and CI no longer regenerates them first.
+
+2. **Empty files passed every check.** Each rule counts bad rows, and an empty file has no
+   bad rows. Loading now fails when a file has no rows. A missing file or a value of the
+   wrong type also gives a clear contract error instead of a raw crash.
+
+3. **One cause, one failure.** The gate runs before the test suite and stops at the first
+   load problem, so a renamed column now gives one clear message in place of 42.
