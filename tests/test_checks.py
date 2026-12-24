@@ -12,9 +12,9 @@ ROOT = Path(__file__).resolve().parents[1]
 CONTRACT = load_contract(ROOT / "contracts" / "fintech" / "payments.odcs.yaml")
 CHECKS = build_checks(CONTRACT)
 
-# payments:    6 required, 1 unique, 2 enum, 2 pattern, 4 sql
+# payments:    6 required, 1 unique, 2 enum, 2 pattern, 2 number limits, 3 sql
 # settlements: 6 required, 1 unique, 1 enum, 1 pattern, 1 sql
-EXPECTED_CHECK_COUNT = 25
+EXPECTED_CHECK_COUNT = 26
 
 
 def failed_ids(con):
@@ -46,7 +46,7 @@ def test_clean_data_passes_every_check(fintech_data_dir):
         (("UPDATE payments SET payment_id = 'BAD_1' WHERE payment_id = "
          "(SELECT MIN(payment_id) FROM payments)"), "payments.payment_id.pattern"),
         (("UPDATE payments SET amount = -5.00 WHERE payment_id = "
-         "(SELECT MIN(payment_id) FROM payments WHERE status = 'FAILED')"), "amount_positive"),
+         "(SELECT MIN(payment_id) FROM payments WHERE status = 'FAILED')"), "payments.amount.exclusiveMinimum"),
     ],
     ids=["null_merchant", "bad_currency", "bad_payment_id", "negative_amount"],
 )

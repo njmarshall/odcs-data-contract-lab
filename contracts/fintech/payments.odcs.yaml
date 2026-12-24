@@ -4,7 +4,7 @@ apiVersion: v3.2.0
 kind: DataContract
 id: fintech-payments-settlements
 name: Payments and settlements
-version: 1.0.0
+version: 1.1.0
 status: draft
 domain: fintech
 description:
@@ -50,6 +50,11 @@ schema:
         description: Payment amount in the major unit of the currency, for example dollars.
         required: true
         criticalDataElement: true
+        # The maximum is a made up business limit for this lab. ODCS defines the field,
+        # not the number. In a real company the business owner chooses it.
+        logicalTypeOptions:
+          exclusiveMinimum: 0
+          maximum: 1000000
       - name: currency
         logicalType: string
         physicalType: VARCHAR
@@ -79,14 +84,6 @@ schema:
         description: The settlement batch that paid out this payment. Empty when status is FAILED.
         required: false
     quality:
-      - id: amount_positive
-        name: Amount is greater than zero
-        dimension: accuracy
-        severity: error
-        businessImpact: operational
-        type: sql
-        query: SELECT COUNT(*) FROM payments WHERE amount <= 0
-        mustBe: 0
       - id: no_duplicate_payment_ids
         name: No duplicate payment ids
         dimension: uniqueness

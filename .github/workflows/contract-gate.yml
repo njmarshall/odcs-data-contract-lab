@@ -30,6 +30,16 @@ jobs:
       - name: Validate contracts against ODCS v3.2.0
         run: pytest -v tests/test_contracts_valid.py
 
+      # Shows every contract change in the PR. Fails if the version number stayed the same.
+      - name: Check contract changes
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.base_ref }}
+        run: |
+          git fetch --depth=1 origin "$BASE"
+          git show "FETCH_HEAD:contracts/fintech/payments.odcs.yaml" > /tmp/old-contract.yaml
+          python -m contract_lab.contract_diff /tmp/old-contract.yaml contracts/fintech/payments.odcs.yaml
+
       # Checks the committed files in data/fintech. Do not run the generator before
       # this step: it would replace a bad delivery with clean data.
       - name: Check the delivered data files

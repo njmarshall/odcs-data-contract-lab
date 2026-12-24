@@ -130,7 +130,7 @@ SCENARIOS = [
         "negative_amount_captured",
         "one CAPTURED payment set to -25.00",
         negative_amount_captured,
-        frozenset({"amount_positive", "settlement_totals_reconcile"}),
+        frozenset({"payments.amount.exclusiveMinimum", "settlement_totals_reconcile"}),
         side_effect="settlement_totals_reconcile",
     ),
     Scenario(
@@ -161,7 +161,7 @@ SCENARIOS = [
         "amounts_in_cents",
         "every payment amount and settlement total x100 (dollars to cents)",
         amounts_in_cents,
-        frozenset(),  # The honest limit: wrong by 100x, but internally consistent.
+        frozenset(),  # Wrong by 100x, but consistent, and still under the maximum.
     ),
     Scenario(
         "currency_mismatch",

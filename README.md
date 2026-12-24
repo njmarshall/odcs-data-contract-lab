@@ -16,7 +16,7 @@ It is not production code and has not been used by any company.
 | Path | What it is |
 |---|---|
 | `schemas/odcs-json-schema-v3.2.0.json` | Official ODCS JSON Schema, pinned from the Bitol v3.2.0 release |
-| `contracts/fintech/payments.odcs.yaml` | Contract for payments and settlements, with five SQL quality rules |
+| `contracts/fintech/payments.odcs.yaml` | Contract for payments and settlements, with number limits and four SQL quality rules |
 | `generators/fintech.py` | Synthetic data generator with a fixed seed |
 | `data/fintech/` | The delivered files the gate checks: synthetic payments and settlements |
 | `src/contract_lab/` | The harness: loads and validates contracts, loads CSVs into DuckDB with the contract's types, and runs the supported rules as SQL. `gate.py` runs it on the delivered files |
@@ -30,7 +30,8 @@ It is not production code and has not been used by any company.
 Every push runs `python -m contract_lab.gate` in GitHub Actions
 (`.github/workflows/contract-gate.yml`). It reads the files in `data/fintech/`. The build
 fails if a file is missing, is empty, has the wrong columns, has a value that cannot be
-converted to the contract's type, or breaks a supported rule. The pytest suite then tests
+converted to the contract's type without changing, or breaks a rule. It also fails if the contract
+has a rule the harness cannot run, so no rule is skipped without a message. The pytest suite then tests
 the harness itself, using its own fresh data.
 
 - [Green run on `main`](https://github.com/njmarshall/odcs-data-contract-lab/actions/runs/51274357171):
@@ -39,13 +40,24 @@ the harness itself, using its own fresh data.
   the producer renames `amount` to `amt` and the gate fails. This red run is on purpose,
   to show the gate catching a breaking change. That branch will not be merged.
 
+## When the business changes a rule
+
+The boundary tests are worked out from the contract: one step below each number limit, the
+limit, and one step above. Change `maximum` in the YAML file and the tests use the new number.
+Because the tests follow the contract, they also follow a mistake. So every PR shows what
+changed in the contract, and fails if the contract version stayed the same. A person decides
+whether the new number is right.
+
 ## Honest limits
 
 - The data is synthetic. Nothing here has run against real production data.
 - Only the fintech contract is built so far.
 - A documented requirement is not a verified requirement. The demo shows two changes that
   every rule misses: see [docs/breaking-change-demo.md](docs/breaking-change-demo.md).
-- An amount with more than two decimals is rounded when it loads, so the gate does not catch it yet.
+- The harness runs number limits, required, unique, enum, pattern, and SQL rules. For any other
+  rule type the gate fails and names the rule. Rules of type `text` are only listed.
+- The maximum of 1,000,000 for `amount` is made up for this lab. It is far above the real data,
+  so it does not catch dollars sent as cents.
 - Failures from custom SQL quality rules show the rule's result but no sample rows.
 - The comparison with the Data Contract CLI is not done yet.
 
@@ -53,7 +65,6 @@ the harness itself, using its own fresh data.
 
 - The healthcare contract.
 - A comparison with the Data Contract CLI.
-- Report every contract rule the harness skips.
 
 ## Quick start
 

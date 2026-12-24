@@ -18,10 +18,31 @@ class ContractSchemaError(Exception):
         super().__init__(f"{path} has {len(errors)} schema error(s):\n" + "\n".join(errors))
 
 
+class _UniqueKeyLoader(yaml.SafeLoader):
+    """Safe YAML loading that refuses a repeated key.
+
+    Plain YAML loading keeps only the last one, so a second quality block would remove
+    the first block's rules without a message.
+    """
+
+    def construct_mapping(self, node, deep=False):
+        seen = set()
+        for key_node, _ in node.value:
+            if key_node.value in seen:
+                raise yaml.constructor.ConstructorError(
+                    None, None, f"repeated key '{key_node.value}'", key_node.start_mark
+                )
+            seen.add(key_node.value)
+        return super().construct_mapping(node, deep)
+
+
 def load_contract(path) -> dict:
-    """Read one ODCS YAML file."""
+    """Read one ODCS YAML file. Raises ContractSchemaError if it is not valid YAML."""
     with open(path, encoding="utf-8") as f:
-        return yaml.safe_load(f)
+        try:
+            return yaml.load(f, Loader=_UniqueKeyLoader)
+        except yaml.YAMLError as e:
+            raise ContractSchemaError(path, [str(e)]) from e
 
 
 @lru_cache(maxsize=1)

@@ -90,3 +90,36 @@ with synthetic data, not production experience.
 
 3. **One cause, one failure.** The gate runs before the test suite and stops at the first
    load problem, so a renamed column now gives one clear message in place of 42.
+
+## Day 5 (no silent skips, number limits)
+
+1. **A skipped rule looks like a passed rule.** The harness ignored library rules, custom rules,
+   number limits, relationships, and rules on a column. Now it stops and names each one. This
+   replaces the weakness in Day 2 item 2, where only the number of checks was counted.
+
+2. **YAML can drop rules too.** With two `quality` blocks on one table, YAML loading keeps only
+   the last one and says nothing. The loader now refuses a repeated key.
+
+3. **ODCS defines the limit, not the number.** `maximum` is a standard field. The value must come
+   from the business.
+
+4. **A loose limit catches nothing.** With a maximum of 1,000,000, dollars sent as cents still
+   pass, because the largest wrong amount is 49,665.00. With a maximum of 1,000, 294 of the 300
+   payments fail. The rule was enforced both times. Only one number was useful.
+
+5. **A standard field is worth more than the same rule in SQL.** `amount > 0` was a SQL rule. As
+   `exclusiveMinimum: 0`, the harness can read the limit, show the bad rows, and work out the
+   boundary tests. From SQL text it can do none of these.
+
+6. **Tests that follow the contract also follow its mistakes.** If someone types one zero too
+   many, the boundary tests move with it and pass. So the contract change itself must be
+   visible, with a new version, for a person to approve.
+
+7. **Loading changed values without a message.** 238.084 became 238.08. The gate now compares the
+   text in the file with the loaded value.
+
+8. **A review found gaps in the new checks.** The change check missed swapped columns and a new
+   rule with a repeated name. The load check missed 4.4 in a whole number column, a time in a date
+   column, a time zone offset, and nanoseconds. Three broken contracts crashed with a Python error.
+   All are fixed and have tests. The first version of each check passed its own tests, so a second
+   review was needed.

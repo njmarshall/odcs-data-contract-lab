@@ -2,6 +2,7 @@
 
 import operator as op
 from dataclasses import dataclass
+from decimal import Decimal
 from typing import Any
 
 import duckdb
@@ -16,7 +17,27 @@ OPERATORS = {
     "mustBeGreaterOrEqualTo": op.ge,
     "mustBeLessOrEqualTo": op.le,
     "mustBeBetween": lambda actual, bounds: bounds[0] <= actual <= bounds[1],
+    "mustNotBe": op.ne,
+    "mustNotBeBetween": lambda actual, bounds: not bounds[0] <= actual <= bounds[1],
 }
+
+# Number limits from logicalTypeOptions: how a bad row compares, and the words for it.
+NUMBER_LIMITS = {
+    "minimum": ("<", "at least"),
+    "exclusiveMinimum": ("<=", "greater than"),
+    "maximum": (">", "at most"),
+    "exclusiveMaximum": (">=", "less than"),
+}
+
+SUPPORTED_OPTIONS = {
+    "string": {"pattern"},
+    "number": set(NUMBER_LIMITS),
+    "integer": set(NUMBER_LIMITS),
+}
+
+
+class UnsupportedRuleError(Exception):
+    """Raised when the contract has a rule that this harness cannot run."""
 
 
 @dataclass(frozen=True)
@@ -81,37 +102,101 @@ def _property_checks(table: str, prop: dict) -> list[Check]:
             "pattern", f"{col} must match {pattern}",
             f"SELECT COUNT(*) FROM {t} WHERE {where}", where,
         ))
+    for option, (bad, words) in NUMBER_LIMITS.items():
+        if option in prop.get("logicalTypeOptions", {}):
+            limit = f"{Decimal(str(prop['logicalTypeOptions'][option])):f}"
+            where = f"{c} {bad} {limit}"
+            checks.append(zero(
+                option, f"{col} must be {words} {limit}",
+                f"SELECT COUNT(*) FROM {t} WHERE {where}", where,
+            ))
     return checks
 
 
-def _quality_check(table: str, rule: dict) -> Check:
-    found = [name for name in OPERATORS if name in rule]
-    if len(found) != 1:
-        raise ValueError(f"quality rule {rule.get('id')!r} needs exactly one operator, found {found}")
-    name = found[0]
+def _quality_check(table: str, rule: dict, number: int) -> Check:
+    name = next(name for name in OPERATORS if name in rule)  # the ODCS schema requires exactly one
+    check_id = rule.get("id") or f"{table}.sql_rule_{number}"  # ODCS does not require an id
     return Check(
-        id=rule["id"],
+        id=check_id,
         table=table,
         column=None,
         kind="sql",
         sql=rule["query"].strip(),
         operator=name,
         expected=rule[name],
-        name=rule.get("name") or rule["id"],
+        name=rule.get("name") or check_id,
     )
 
 
+def _rule_name(rule: dict) -> str:
+    return rule.get("id") or rule.get("name") or rule.get("metric") or "no id"
+
+
+def unsupported_rules(contract: dict) -> list[str]:
+    """Every rule in the contract that this harness cannot run, one line each."""
+    found = ["slaProperties"] if contract.get("slaProperties") else []
+    if not contract.get("schema"):
+        found.append("no schema section, so there is nothing to check")
+    for obj in contract.get("schema", []):
+        table = obj["name"]
+        for rule in obj.get("quality", []):
+            kind = rule.get("type", "library")  # library is the ODCS default
+            if kind not in ("sql", "text"):
+                found.append(f"{table}: quality rule '{_rule_name(rule)}' has type {kind}")
+        if obj.get("relationships"):
+            found.append(f"{table}: relationships")
+        for prop in obj.get("properties", []):
+            where = f"{table}.{prop['name']}"
+            if not prop.get("physicalType"):
+                found.append(f"{where}: no physicalType")
+            for rule in prop.get("quality", []):
+                if rule.get("type") != "text":
+                    found.append(f"{where}: quality rule '{_rule_name(rule)}' on a column")
+            supported = SUPPORTED_OPTIONS.get(prop.get("logicalType"), set())
+            for option in prop.get("logicalTypeOptions", {}):
+                if option not in supported:
+                    found.append(f"{where}: logicalTypeOptions.{option}")
+            if prop.get("relationships"):
+                found.append(f"{where}: relationships")
+            if prop.get("primaryKey") and not (prop.get("unique") and prop.get("required")):
+                found.append(f"{where}: primaryKey without unique and required")
+    return found
+
+
+def text_rules(contract: dict) -> list[str]:
+    """Rules written for people. No tool can run them, so the gate only lists them."""
+    found = []
+    for obj in contract["schema"]:
+        for holder in [obj, *obj.get("properties", [])]:
+            where = obj["name"] if holder is obj else f"{obj['name']}.{holder['name']}"
+            found += [
+                f"{where}: {_rule_name(rule)}"
+                for rule in holder.get("quality", [])
+                if rule.get("type") == "text"
+            ]
+    return found
+
+
 def build_checks(contract: dict) -> list[Check]:
-    """One Check per property rule and per SQL quality rule, in contract order."""
+    """One Check per property rule and per SQL quality rule, in contract order.
+
+    Raises UnsupportedRuleError for any rule it cannot turn into a check, because a
+    rule that is skipped without a message looks the same as a rule that passed.
+    """
+    unsupported = unsupported_rules(contract)
+    if unsupported:
+        raise UnsupportedRuleError(
+            "The contract has rules that this harness cannot run:\n"
+            + "\n".join(f"  - {line}" for line in unsupported)
+        )
     checks = []
     for obj in contract["schema"]:
         table = obj["name"]
         for prop in obj.get("properties", []):
             checks.extend(_property_checks(table, prop))
-        for rule in obj.get("quality", []):
-            # Only type: sql for now. library, text and custom rules are skipped.
+        for number, rule in enumerate(obj.get("quality", []), start=1):
             if rule.get("type") == "sql":
-                checks.append(_quality_check(table, rule))
+                checks.append(_quality_check(table, rule, number))
     return checks
 
 
@@ -119,7 +204,12 @@ def run_checks(con: duckdb.DuckDBPyConnection, checks: list[Check]) -> list[Chec
     """Run each check's SQL and compare the single value it returns."""
     results = []
     for check in checks:
-        actual = con.execute(check.sql).fetchone()[0]
-        passed = OPERATORS[check.operator](actual, check.expected)
+        try:
+            row = con.execute(check.sql).fetchone()
+            actual = row[0]
+            passed = OPERATORS[check.operator](actual, check.expected)
+        except (duckdb.Error, TypeError) as e:
+            reason = str(e).split("\n")[0]
+            raise UnsupportedRuleError(f"Rule '{check.id}' could not run: {reason}") from e
         results.append(CheckResult(check, actual, passed))
     return results
