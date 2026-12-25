@@ -52,12 +52,13 @@ whether the new number is right.
 
 - The data is synthetic. Nothing here has run against real production data.
 - Only the fintech contract is built so far.
-- A documented requirement is not a verified requirement. The demo shows two changes that
+- A documented requirement is not a verified requirement. The demo shows a change that
   every rule misses: see [docs/breaking-change-demo.md](docs/breaking-change-demo.md).
 - The harness runs number limits, required, unique, enum, pattern, and SQL rules. For any other
   rule type the gate fails and names the rule. Rules of type `text` are only listed.
-- The maximum of 1,000,000 for `amount` is made up for this lab. It is far above the real data,
-  so it does not catch dollars sent as cents.
+- The maximum of 1,000 for `amount` is made up for this lab. It is close to the data (the
+  largest payment is 496.65), so it catches dollars sent as cents. It knows nothing about
+  units, and a business with larger payments could not use it.
 - Failures from custom SQL quality rules show the rule's result but no sample rows.
 - The comparison with the Data Contract CLI is not done yet.
 

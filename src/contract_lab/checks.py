@@ -207,7 +207,8 @@ def run_checks(con: duckdb.DuckDBPyConnection, checks: list[Check]) -> list[Chec
         try:
             row = con.execute(check.sql).fetchone()
             actual = row[0]
-            passed = OPERATORS[check.operator](actual, check.expected)
+            # No value is not a pass: "must not be 0" would otherwise accept NULL.
+            passed = actual is not None and OPERATORS[check.operator](actual, check.expected)
         except (duckdb.Error, TypeError) as e:
             reason = str(e).split("\n")[0]
             raise UnsupportedRuleError(f"Rule '{check.id}' could not run: {reason}") from e

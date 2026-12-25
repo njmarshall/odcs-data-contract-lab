@@ -120,17 +120,15 @@ def build_report(rows: list[tuple[Scenario, Outcome]]) -> str:
 
     lines += [
         "",
-        "Two scenarios show the honest limits. In `amounts_in_cents`, every amount is",
-        "wrong by 100 times, but payments and settlements are still consistent with each",
-        "other. The contract has a maximum of 1,000,000 for `amount`, but the largest wrong",
-        "amount is only 49,665.00, so the maximum does not see it. A limit catches this",
-        "mistake only when it is close to the real data. A comparison with yesterday's",
-        "totals is another way.",
+        "In `amounts_in_cents`, every amount is wrong by 100 times, but payments and",
+        "settlements still agree with each other. Only the maximum of 1,000 for `amount`",
+        "sees it. The limit knows nothing about cents. It works here because it is close",
+        "to the real data, where the largest payment is 496.65.",
         "",
-        "In `currency_mismatch`, one payment's currency no longer matches its settlement.",
-        "Both codes are valid on their own, and no rule compares the two tables'",
-        "currencies, so all checks pass. Catching it needs a cross table rule that",
-        "compares currencies.",
+        "One scenario shows an honest limit. In `currency_mismatch`, one payment's currency",
+        "no longer matches its settlement. Both codes are valid on their own, and no rule",
+        "compares the two tables' currencies, so all checks pass. Catching it needs a cross",
+        "table rule that compares currencies.",
     ]
 
     for s, o in rows:
