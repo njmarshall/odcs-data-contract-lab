@@ -12,20 +12,18 @@ the fintech contract: ODCS schema validation, header check, and all SQL checks.
 | `bad_currency` | one payment currency set to `XYZ` | `payments.currency.enum` | `payments.currency.enum` | **CAUGHT** |
 | `one_cent_drift` | one CAPTURED payment amount + 0.01 | `settlement_totals_reconcile` | `settlement_totals_reconcile` | **CAUGHT** |
 | `contract_typo` | contract key `logicalType` misspelled `logicalTyp` | `ODCS schema validation` | `ODCS schema validation` | **CAUGHT** |
-| `amounts_in_cents` | every payment amount and settlement total x100 (dollars to cents) | nothing | nothing | **MISSED** |
+| `amounts_in_cents` | every payment amount and settlement total x100 (dollars to cents) | `payments.amount.maximum` | `payments.amount.maximum` | **CAUGHT** |
 | `currency_mismatch` | one CAPTURED payment currency changed to another valid code; its settlement keeps the old one | nothing | nothing | **MISSED** |
 
-Two scenarios show the honest limits. In `amounts_in_cents`, every amount is
-wrong by 100 times, but payments and settlements are still consistent with each
-other. The contract has a maximum of 1,000,000 for `amount`, but the largest wrong
-amount is only 49,665.00, so the maximum does not see it. A limit catches this
-mistake only when it is close to the real data. A comparison with yesterday's
-totals is another way.
+In `amounts_in_cents`, every amount is wrong by 100 times, but payments and
+settlements still agree with each other. Only the maximum of 1,000 for `amount`
+sees it. The limit knows nothing about cents. It works here because it is close
+to the real data, where the largest payment is 496.65.
 
-In `currency_mismatch`, one payment's currency no longer matches its settlement.
-Both codes are valid on their own, and no rule compares the two tables'
-currencies, so all checks pass. Catching it needs a cross table rule that
-compares currencies.
+One scenario shows an honest limit. In `currency_mismatch`, one payment's currency
+no longer matches its settlement. Both codes are valid on their own, and no rule
+compares the two tables' currencies, so all checks pass. Catching it needs a cross
+table rule that compares currencies.
 
 ## Full output: `rename_amount_column`
 

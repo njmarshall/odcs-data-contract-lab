@@ -37,8 +37,23 @@ jobs:
           BASE: ${{ github.base_ref }}
         run: |
           git fetch --depth=1 origin "$BASE"
-          git show "FETCH_HEAD:contracts/fintech/payments.odcs.yaml" > /tmp/old-contract.yaml
-          python -m contract_lab.contract_diff /tmp/old-contract.yaml contracts/fintech/payments.odcs.yaml
+          status=0
+          # Every contract in either version, so a new or removed file is seen too.
+          files=$( { git ls-tree -r --name-only FETCH_HEAD contracts; git ls-files contracts; } \
+            | grep '\.odcs\.yaml$' | sort -u )
+          for file in $files; do
+            echo "== $file"
+            if ! git cat-file -e "FETCH_HEAD:$file" 2>/dev/null; then
+              echo "New contract."
+            elif [ ! -f "$file" ]; then
+              echo "FAILED: this contract was removed."
+              status=1
+            else
+              git show "FETCH_HEAD:$file" > /tmp/old-contract.yaml
+              python -m contract_lab.contract_diff /tmp/old-contract.yaml "$file" || status=1
+            fi
+          done
+          exit $status
 
       # Checks the committed files in data/fintech. Do not run the generator before
       # this step: it would replace a bad delivery with clean data.

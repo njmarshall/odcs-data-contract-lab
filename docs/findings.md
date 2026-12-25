@@ -123,3 +123,12 @@ with synthetic data, not production experience.
    column, a time zone offset, and nanoseconds. Three broken contracts crashed with a Python error.
    All are fixed and have tests. The first version of each check passed its own tests, so a second
    review was needed.
+
+## Day 6 (a useful limit)
+
+1. **The limit moved from 1,000,000 to 1,000.** The same standard field now catches dollars sent as
+   cents: 294 of 300 payments fail. The demo goes from 6 of 8 to 7 of 8. The harness did not
+   change. Only the business number did.
+
+2. **No value is not a pass.** A `mustNotBe: 0` rule passed when its query returned NULL, because
+   NULL is not 0. A rule with no value now fails.

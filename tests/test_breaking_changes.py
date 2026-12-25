@@ -16,13 +16,13 @@ def test_scenario_fails_expected_checks(scenario):
     assert outcome.failures == scenario.expected, "\n".join(outcome.messages)
 
 
-def test_amounts_in_cents_is_not_caught():
-    # A documented limit, not a bug. Switching from dollars to cents makes every
-    # amount 100 times too big, but payments and settlements still agree with each
-    # other, and the largest wrong amount (49,665.00) is under the maximum of
-    # 1,000,000. This test pins that limit so a change that catches it is deliberate.
+def test_only_the_maximum_catches_amounts_in_cents():
+    # Payments and settlements still agree with each other, so only the limit reacts.
+    # It sees 294 of the 300 payments. The other 6 are 10.00 or less, so x100 they are
+    # still allowed. The limit knows nothing about cents, only that a number is too big.
     [scenario] = [s for s in SCENARIOS if s.name == "amounts_in_cents"]
     outcome = run_scenario(scenario)
 
     assert outcome.checks_run == ALL_CHECKS  # every check really ran
-    assert outcome.failures == set()
+    assert outcome.failures == {"payments.amount.maximum"}
+    assert "actual:   294" in "\n".join(outcome.messages)

@@ -161,7 +161,8 @@ SCENARIOS = [
         "amounts_in_cents",
         "every payment amount and settlement total x100 (dollars to cents)",
         amounts_in_cents,
-        frozenset(),  # Wrong by 100x, but consistent, and still under the maximum.
+        # Still consistent between the tables, but most amounts pass the maximum.
+        frozenset({"payments.amount.maximum"}),
     ),
     Scenario(
         "currency_mismatch",
