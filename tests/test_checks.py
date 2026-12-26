@@ -14,7 +14,7 @@ CHECKS = build_checks(CONTRACT)
 
 # payments:    6 required, 1 unique, 2 enum, 2 pattern, 2 number limits, 3 sql
 # settlements: 6 required, 1 unique, 1 enum, 1 pattern, 1 sql
-EXPECTED_CHECK_COUNT = 26
+EXPECTED_CHECK_COUNT = 30
 
 
 def failed_ids(con):
@@ -35,14 +35,14 @@ def test_clean_data_passes_every_check(fintech_data_dir):
     )
 
 
-# The amount change uses a FAILED payment, so the settlement totals still reconcile.
+# The amount and currency changes use a FAILED payment, so the settlement totals still reconcile.
 @pytest.mark.parametrize(
     "update, expected_failure",
     [
         (("UPDATE payments SET merchant_id = NULL WHERE payment_id = "
          "(SELECT MIN(payment_id) FROM payments)"), "payments.merchant_id.required"),
         (("UPDATE payments SET currency = 'XYZ' WHERE payment_id = "
-         "(SELECT MIN(payment_id) FROM payments)"), "payments.currency.enum"),
+         "(SELECT MIN(payment_id) FROM payments WHERE status = 'FAILED')"), "payments.currency.enum"),
         (("UPDATE payments SET payment_id = 'BAD_1' WHERE payment_id = "
          "(SELECT MIN(payment_id) FROM payments)"), "payments.payment_id.pattern"),
         (("UPDATE payments SET amount = -5.00 WHERE payment_id = "

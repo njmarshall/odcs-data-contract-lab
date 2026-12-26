@@ -16,7 +16,7 @@ It is not production code and has not been used by any company.
 | Path | What it is |
 |---|---|
 | `schemas/odcs-json-schema-v3.2.0.json` | Official ODCS JSON Schema, pinned from the Bitol v3.2.0 release |
-| `contracts/fintech/payments.odcs.yaml` | Contract for payments and settlements, with number limits and four SQL quality rules |
+| `contracts/fintech/payments.odcs.yaml` | Contract for payments and settlements, with number limits and eight SQL quality rules |
 | `generators/fintech.py` | Synthetic data generator with a fixed seed |
 | `data/fintech/` | The delivered files the gate checks: synthetic payments and settlements |
 | `src/contract_lab/` | The harness: loads and validates contracts, loads CSVs into DuckDB with the contract's types, and runs the supported rules as SQL. `gate.py` runs it on the delivered files |
@@ -52,7 +52,7 @@ whether the new number is right.
 
 - The data is synthetic. Nothing here has run against real production data.
 - Only the fintech contract is built so far.
-- A documented requirement is not a verified requirement. The demo shows a change that
+- A documented requirement is not a verified requirement. The demo shows two changes that
   every rule misses: see [docs/breaking-change-demo.md](docs/breaking-change-demo.md).
 - The harness runs number limits, required, unique, enum, pattern, and SQL rules. For any other
   rule type the gate fails and names the rule. Rules of type `text` are only listed.
