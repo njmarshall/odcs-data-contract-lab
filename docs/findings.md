@@ -20,9 +20,9 @@ with synthetic data, not production experience.
 
 4. **Cross table rules fit, but only as raw SQL.** ODCS quality rules live on one schema
    object. The settlement reconciliation compares two tables, so it is written as a
-   `type: sql` rule on `settlements` with `method: reconciliation`. It works, but the
-   contract cannot say formally that the rule depends on `payments`. Now the SQL
-   is the only place that says the rule reads both tables.
+   `type: sql` rule on `settlements` with `method: reconciliation`. ODCS also has a
+   `relationships` field for foreign keys, which this harness does not run. A sum across two
+   tables still needs SQL, so the query is the only place that says the rule reads both.
 
 5. **The reconciliation rule is sensitive.** Changing one payment by one cent made the
    rule report one bad settlement.
@@ -35,8 +35,8 @@ with synthetic data, not production experience.
 ## Day 2 (harness)
 
 1. **DuckDB matches typed CSV columns by position, not name.** When the CSV is loaded
-   with the contract's column types, a renamed column loads silently into the wrong
-   slot unless the header is checked first. The harness checks the header before
+   with the contract's column types, the header names are not compared. A renamed column
+   still lands in the right slot, but two swapped columns would land in the wrong ones. The harness checks the header before
    loading.
 
 2. **Count the checks.** The harness builds 25 checks from the fintech contract, and a
@@ -132,3 +132,13 @@ with synthetic data, not production experience.
 
 2. **No value is not a pass.** A `mustNotBe: 0` rule passed when its query returned NULL, because
    NULL is not 0. A rule with no value now fails.
+
+## Day 7 (rules that link two tables)
+
+1. **A valid value can still be wrong.** A payment in EUR inside a GBP settlement passed every
+   check, because both codes are allowed. Rules now compare currency and merchant, keep failed
+   payments out of settlements, and reject a settlement dated before its payment.
+
+2. **Catching more moved the limits.** The demo now catches 8 of 10. It misses a whole batch that
+   never arrives, and two errors that cancel each other. What is left in the files agrees with
+   itself, so catching these needs a source outside the files.

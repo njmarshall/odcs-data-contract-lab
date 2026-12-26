@@ -77,7 +77,7 @@ def test_sql_rule_without_an_id_still_runs(tmp_path, capsys):
     path = tmp_path / "noid.odcs.yaml"
     path.write_text(yaml.safe_dump(contract, sort_keys=False), encoding="utf-8")
     assert run_gate(path, DATA_DIR) == 0
-    assert "26 checks" in capsys.readouterr().out
+    assert "30 checks" in capsys.readouterr().out
 
 
 def test_rule_that_returns_null_fails(tmp_path, capsys):

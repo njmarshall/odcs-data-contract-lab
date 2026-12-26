@@ -107,6 +107,30 @@ def currency_mismatch(data_dir: Path, contract: dict) -> None:
     write_rows(path, columns, rows)
 
 
+def missing_settlement_batch(data_dir: Path, contract: dict) -> None:
+    """A whole batch never arrives: the settlement row and its payments are both gone."""
+    payments_path, settlements_path = data_dir / "payments.csv", data_dir / "settlements.csv"
+    columns, settlements = read_rows(settlements_path)
+    lost = settlements[0]["settlement_id"]
+    write_rows(settlements_path, columns, settlements[1:])
+    columns, payments = read_rows(payments_path)
+    write_rows(payments_path, columns, [r for r in payments if r["settlement_id"] != lost])
+
+
+def offsetting_errors(data_dir: Path, contract: dict) -> None:
+    """One payment is 1.00 too high and another in the same batch is 1.00 too low."""
+    path = data_dir / "payments.csv"
+    columns, rows = read_rows(path)
+    batches: dict[str, list[dict]] = {}
+    for row in rows:
+        if row["status"] == "CAPTURED" and Decimal(row["amount"]) > 1:
+            batches.setdefault(row["settlement_id"], []).append(row)
+    first, second = next(b for b in batches.values() if len(b) > 1)[:2]
+    first["amount"] = str(Decimal(first["amount"]) + 1)
+    second["amount"] = str(Decimal(second["amount"]) - 1)
+    write_rows(path, columns, rows)
+
+
 # --- What each scenario should trigger ------------------------------------------
 
 @dataclass(frozen=True)
@@ -143,7 +167,8 @@ SCENARIOS = [
         "bad_currency",
         "one payment currency set to `XYZ`",
         bad_currency,
-        frozenset({"payments.currency.enum"}),
+        frozenset({"payments.currency.enum", "payment_currency_matches_settlement"}),
+        side_effect="payment_currency_matches_settlement",
     ),
     Scenario(
         "one_cent_drift",
@@ -168,6 +193,18 @@ SCENARIOS = [
         "currency_mismatch",
         "one CAPTURED payment currency changed to another valid code; its settlement keeps the old one",
         currency_mismatch,
-        frozenset(),  # Prediction: every value is valid alone, and no rule compares currencies.
+        frozenset({"payment_currency_matches_settlement"}),
+    ),
+    Scenario(
+        "missing_settlement_batch",
+        "one settlement and all its payments never arrive",
+        missing_settlement_batch,
+        frozenset(),  # What is left agrees with itself. No rule knows what should be there.
+    ),
+    Scenario(
+        "offsetting_errors",
+        "one payment +1.00, another in the same settlement -1.00",
+        offsetting_errors,
+        frozenset(),  # The batch total is unchanged.
     ),
 ]
