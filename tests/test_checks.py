@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CONTRACT = load_contract(ROOT / "contracts" / "fintech" / "payments.odcs.yaml")
 CHECKS = build_checks(CONTRACT)
 
-# payments:    6 required, 1 unique, 2 enum, 2 pattern, 2 number limits, 3 sql
+# payments:    6 required, 1 unique, 2 enum, 2 pattern, 2 number limits, 7 sql
 # settlements: 6 required, 1 unique, 1 enum, 1 pattern, 1 sql
 EXPECTED_CHECK_COUNT = 30
 
