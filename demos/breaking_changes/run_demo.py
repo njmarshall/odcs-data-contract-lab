@@ -125,10 +125,13 @@ def build_report(rows: list[tuple[Scenario, Outcome]]) -> str:
         "sees it. The limit knows nothing about cents. It works here because it is close",
         "to the real data, where the largest payment is 496.65.",
         "",
-        "One scenario shows an honest limit. In `currency_mismatch`, one payment's currency",
-        "no longer matches its settlement. Both codes are valid on their own, and no rule",
-        "compares the two tables' currencies, so all checks pass. Catching it needs a cross",
-        "table rule that compares currencies.",
+        "Two scenarios show the honest limits. In `missing_settlement_batch`, a settlement",
+        "and its payments never arrive. What is left agrees with itself. Catching it needs",
+        "something from outside the files, such as an expected count or a bank statement.",
+        "",
+        "In `offsetting_errors`, two payments are wrong by 1.00 in opposite directions, so",
+        "the settlement total still matches. Catching it needs a second source for each",
+        "payment, such as the record of the system that took it.",
     ]
 
     for s, o in rows:

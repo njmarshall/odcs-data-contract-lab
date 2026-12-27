@@ -9,21 +9,26 @@ the fintech contract: ODCS schema validation, header check, and all SQL checks.
 | `rename_amount_column` | payments header `amount` renamed to `amt` | `header check` | `header check` | **CAUGHT** |
 | `negative_amount_captured` | one CAPTURED payment set to -25.00 | `payments.amount.exclusiveMinimum`, `settlement_totals_reconcile` | `payments.amount.exclusiveMinimum`, `settlement_totals_reconcile` | **CAUGHT (cause + side effect)** |
 | `duplicate_payment_id` | one FAILED payment row sent twice | `no_duplicate_payment_ids`, `payments.payment_id.unique` | `no_duplicate_payment_ids`, `payments.payment_id.unique` | **CAUGHT** |
-| `bad_currency` | one payment currency set to `XYZ` | `payments.currency.enum` | `payments.currency.enum` | **CAUGHT** |
+| `bad_currency` | one payment currency set to `XYZ` | `payment_currency_matches_settlement`, `payments.currency.enum` | `payment_currency_matches_settlement`, `payments.currency.enum` | **CAUGHT (cause + side effect)** |
 | `one_cent_drift` | one CAPTURED payment amount + 0.01 | `settlement_totals_reconcile` | `settlement_totals_reconcile` | **CAUGHT** |
 | `contract_typo` | contract key `logicalType` misspelled `logicalTyp` | `ODCS schema validation` | `ODCS schema validation` | **CAUGHT** |
 | `amounts_in_cents` | every payment amount and settlement total x100 (dollars to cents) | `payments.amount.maximum` | `payments.amount.maximum` | **CAUGHT** |
-| `currency_mismatch` | one CAPTURED payment currency changed to another valid code; its settlement keeps the old one | nothing | nothing | **MISSED** |
+| `currency_mismatch` | one CAPTURED payment currency changed to another valid code; its settlement keeps the old one | `payment_currency_matches_settlement` | `payment_currency_matches_settlement` | **CAUGHT** |
+| `missing_settlement_batch` | one settlement and all its payments never arrive | nothing | nothing | **MISSED** |
+| `offsetting_errors` | one payment +1.00, another in the same settlement -1.00 | nothing | nothing | **MISSED** |
 
 In `amounts_in_cents`, every amount is wrong by 100 times, but payments and
 settlements still agree with each other. Only the maximum of 1,000 for `amount`
 sees it. The limit knows nothing about cents. It works here because it is close
 to the real data, where the largest payment is 496.65.
 
-One scenario shows an honest limit. In `currency_mismatch`, one payment's currency
-no longer matches its settlement. Both codes are valid on their own, and no rule
-compares the two tables' currencies, so all checks pass. Catching it needs a cross
-table rule that compares currencies.
+Two scenarios show the honest limits. In `missing_settlement_batch`, a settlement
+and its payments never arrive. What is left agrees with itself. Catching it needs
+something from outside the files, such as an expected count or a bank statement.
+
+In `offsetting_errors`, two payments are wrong by 1.00 in opposite directions, so
+the settlement total still matches. Catching it needs a second source for each
+payment, such as the record of the system that took it.
 
 ## Full output: `rename_amount_column`
 
@@ -79,4 +84,15 @@ FAILED payments.currency.enum: currency must be one of USD, CAD, EUR, GBP
   sample rows (1 shown, at most 5):
     payment_id  merchant_id  amount  currency  status    created_at           settlement_id
     PAY_100001  MER_1001     238.08  XYZ       CAPTURED  2026-11-02 19:46:29  SET_10006
+
+FAILED payment_currency_matches_settlement: A payment has the same currency as its settlement
+  table:    payments
+  column:   n/a (custom SQL rule)
+  expected: mustBe 0
+  actual:   1
+  sql:
+    SELECT COUNT(*) FROM payments p
+    JOIN settlements s ON s.settlement_id = p.settlement_id
+    WHERE p.currency <> s.currency
+  sample rows: not available for custom SQL rules
 ```

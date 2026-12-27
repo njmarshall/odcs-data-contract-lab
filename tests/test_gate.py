@@ -25,7 +25,7 @@ def keep_header_only(path):
 
 def test_clean_delivery_passes(delivery, capsys):
     assert run_gate(CONTRACT_PATH, delivery) == 0
-    assert "payments 300 rows, settlements 40 rows, 26 checks" in capsys.readouterr().out
+    assert "payments 300 rows, settlements 40 rows, 30 checks" in capsys.readouterr().out
 
 
 def test_default_folder_is_the_committed_delivery():

@@ -4,7 +4,7 @@ apiVersion: v3.2.0
 kind: DataContract
 id: fintech-payments-settlements
 name: Payments and settlements
-version: 1.2.0
+version: 1.3.0
 status: draft
 domain: fintech
 description:
@@ -107,6 +107,43 @@ schema:
           SELECT COUNT(*) FROM payments p
           WHERE p.settlement_id IS NOT NULL
             AND p.settlement_id NOT IN (SELECT settlement_id FROM settlements)
+        mustBe: 0
+      - id: failed_has_no_settlement
+        name: A failed payment has no settlement
+        dimension: consistency
+        severity: error
+        type: sql
+        query: SELECT COUNT(*) FROM payments WHERE status = 'FAILED' AND settlement_id IS NOT NULL
+        mustBe: 0
+      - id: payment_currency_matches_settlement
+        name: A payment has the same currency as its settlement
+        dimension: consistency
+        severity: error
+        type: sql
+        query: |
+          SELECT COUNT(*) FROM payments p
+          JOIN settlements s ON s.settlement_id = p.settlement_id
+          WHERE p.currency <> s.currency
+        mustBe: 0
+      - id: payment_merchant_matches_settlement
+        name: A payment has the same merchant as its settlement
+        dimension: consistency
+        severity: error
+        type: sql
+        query: |
+          SELECT COUNT(*) FROM payments p
+          JOIN settlements s ON s.settlement_id = p.settlement_id
+          WHERE p.merchant_id <> s.merchant_id
+        mustBe: 0
+      - id: settled_not_before_payment
+        name: A settlement is not dated before its payments
+        dimension: consistency
+        severity: error
+        type: sql
+        query: |
+          SELECT COUNT(*) FROM payments p
+          JOIN settlements s ON s.settlement_id = p.settlement_id
+          WHERE s.settled_date < CAST(p.created_at AS DATE)
         mustBe: 0
 
   - name: settlements
