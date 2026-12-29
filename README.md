@@ -23,6 +23,8 @@ It is not production code and has not been used by any company.
 | `tests/` | pytest suite: contract validation, loading, one named test per contract check, and one test per breaking change scenario |
 | `demos/breaking_changes/` | Breaking change scenarios and the script that runs them |
 | `docs/breaking-change-demo.md` | Breaking change demo report: what the contract caught and what it missed |
+| `demos/cli_comparison/` | Script that runs this gate and the Data Contract CLI on the same files |
+| `docs/cli-comparison.md` | Comparison report: where the two agree and where they differ |
 | `docs/findings.md` | What the contracts caught and missed, written as we build |
 
 ## The contract gate
