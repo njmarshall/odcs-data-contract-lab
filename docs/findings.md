@@ -142,3 +142,18 @@ with synthetic data, not production experience.
 2. **Catching more moved the limits.** The demo now catches 8 of 10. It misses a whole batch that
    never arrives, and two errors that cancel each other. What is left in the files agrees with
    itself, so catching these needs a source outside the files.
+
+## Day 8 (compared with the official tool)
+
+1. **A declared type is not always the type used.** Data Contract CLI 1.3.1 reads a CSV
+   `number` column as DOUBLE, even when the contract says DECIMAL(12,2). It rejected the clean
+   data. Test a gate on good data first, then on bad data.
+
+2. **With a small fix, the official tool does as well on the demo.** After casting two money
+   columns in one SQL rule, it catches the same 8 changes and misses the same 2, with no
+   harness code. For most teams it is the better place to start.
+
+3. **A workaround can hide a problem.** A cast to 2 decimal places rounded a third decimal
+   away. Casting to 6 places keeps it.
+
+Full results: [cli-comparison.md](cli-comparison.md).

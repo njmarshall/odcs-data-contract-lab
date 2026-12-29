@@ -60,12 +60,12 @@ whether the new number is right.
   largest payment is 496.65), so it catches dollars sent as cents. It knows nothing about
   units, and a business with larger payments could not use it.
 - Failures from custom SQL quality rules show the rule's result but no sample rows.
-- The comparison with the Data Contract CLI is not done yet.
+- This harness is not a replacement for the Data Contract CLI. It reads local CSV files only.
+  See [docs/cli-comparison.md](docs/cli-comparison.md).
 
 ## Coming next
 
 - The healthcare contract.
-- A comparison with the Data Contract CLI.
 
 ## Quick start
 
