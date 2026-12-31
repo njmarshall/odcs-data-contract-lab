@@ -31,6 +31,8 @@ Same contract, same synthetic files. One contract, local CSV files only.
 - **Changing `physicalType` did not help.** Setting it to `decimal` or removing it gave
   the same result. The [CLI docs](https://cli.datacontract.com/reference/local) say
   `physicalType` is never checked against file sources. Other settings were not tried.
+- **The number of places in the cast matters.** With 2 places, a third decimal is
+  rounded away and the CLI passes it. With 6 places it is kept.
 - **With two casts, the CLI and this gate agree on every breaking change in the demo.**
   The CLI needed no harness code to do it.
 - **They differ on two of the extra cases.** The CLI passes files with a header and no
@@ -39,6 +41,15 @@ Same contract, same synthetic files. One contract, local CSV files only.
   captured payment only because the settlement total no longer matches.
 - **The CLI is a general tool.** It connects to many kinds of data source. This gate
   only reads local CSV files and was built for this one contract.
+
+## Other statements, checked by the script
+
+| Statement | CLI run | Statement holds |
+|---|---|---|
+| `physicalType: decimal` does not fix the clean data | **fails** | yes |
+| Removing `physicalType` does not fix the clean data | **fails** | yes |
+| Casts with 2 places pass the clean data | passes | yes |
+| Casts with 2 places hide a third decimal | passes | yes |
 
 ## Failed CLI checks, with casts
 

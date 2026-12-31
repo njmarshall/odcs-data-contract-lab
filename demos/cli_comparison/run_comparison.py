@@ -130,11 +130,65 @@ def run_case(cli: str, change) -> tuple[bool, list[str], list[str]]:
         return gate_passed, run_cli(cli, folder, "as_is.yaml"), run_cli(cli, folder, "with_casts.yaml")
 
 
+# The one check that fails when the settlement totals are compared as approximate numbers.
+TOTALS = ["settlements__quality_sql_0"]
+
+
+def set_physical_type(text: str, value: str | None) -> str:
+    """Change or remove `physicalType` on every DECIMAL column in the contract."""
+    contract = yaml.safe_load(text)
+    columns = [
+        column
+        for table in contract["schema"]
+        for column in table["properties"]
+        if str(column.get("physicalType", "")).startswith("DECIMAL")
+    ]
+    if not columns:
+        sys.exit("No DECIMAL column found in the contract.")
+    for column in columns:
+        if value is None:
+            del column["physicalType"]
+        else:
+            column["physicalType"] = value
+    return yaml.safe_dump(contract, sort_keys=False)
+
+
+def cast_to_two_places(text: str) -> str:
+    for old, new in CASTS:
+        if old not in text:
+            sys.exit(f"Cast target not found in the contract: {old}")
+        text = text.replace(old, new.replace("DECIMAL(18,6)", "DECIMAL(18,2)"))
+    return text
+
+
+# (statement, data change, contract edit, failed checks the statement predicts)
+STATEMENTS = [
+    ("`physicalType: decimal` does not fix the clean data", None,
+     lambda text: set_physical_type(text, "decimal"), TOTALS),
+    ("Removing `physicalType` does not fix the clean data", None,
+     lambda text: set_physical_type(text, None), TOTALS),
+    ("Casts with 2 places pass the clean data", None, cast_to_two_places, []),
+    ("Casts with 2 places hide a third decimal", third_decimal_captured, cast_to_two_places, []),
+]
+
+
+def check_statement(cli: str, change, edit) -> list[str]:
+    with tempfile.TemporaryDirectory() as tmp:
+        folder = Path(tmp)
+        data_dir = folder / "data" / "fintech"
+        write_clean_data(data_dir)
+        if change:
+            change(data_dir, load_contract(CONTRACT_PATH))
+        text = edit(CONTRACT_PATH.read_text(encoding="utf-8"))
+        (folder / "edited.yaml").write_text(text, encoding="utf-8")
+        return run_cli(cli, folder, "edited.yaml")
+
+
 def word(passed: bool) -> str:
     return "passes" if passed else "**fails**"
 
 
-def build_report(rows, version: str) -> str:
+def build_report(rows, statements, version: str) -> str:
     lines = [
         "# This gate compared with the Data Contract CLI",
         "",
@@ -159,6 +213,8 @@ def build_report(rows, version: str) -> str:
         "- **Changing `physicalType` did not help.** Setting it to `decimal` or removing it gave",
         "  the same result. The [CLI docs](https://cli.datacontract.com/reference/local) say",
         "  `physicalType` is never checked against file sources. Other settings were not tried.",
+        "- **The number of places in the cast matters.** With 2 places, a third decimal is",
+        "  rounded away and the CLI passes it. With 6 places it is kept.",
         "- **With two casts, the CLI and this gate agree on every breaking change in the demo.**",
         "  The CLI needed no harness code to do it.",
         "- **They differ on two of the extra cases.** The CLI passes files with a header and no",
@@ -167,6 +223,15 @@ def build_report(rows, version: str) -> str:
         "  captured payment only because the settlement total no longer matches.",
         "- **The CLI is a general tool.** It connects to many kinds of data source. This gate",
         "  only reads local CSV files and was built for this one contract.",
+        "",
+        "## Other statements, checked by the script",
+        "",
+        "| Statement | CLI run | Statement holds |",
+        "|---|---|---|",
+    ]
+    # Always "yes": main stops before writing the report if a statement does not hold.
+    lines += [f"| {statement} | {word(not failed)} | yes |" for statement, failed in statements]
+    lines += [
         "",
         "## Failed CLI checks, with casts",
         "",
@@ -191,10 +256,19 @@ def main() -> None:
         print(f"{name:26} gate {word(gate):10} as is {word(not as_is):10} casts {word(not cast)}")
 
     changed = [n for n, (g, a, c) in rows if (g, not a, not c) != EXPECTED[n]]
+
+    statements = []
+    for statement, change, edit, expected in STATEMENTS:
+        failed = check_statement(cli, change, edit)
+        statements.append((statement, failed))
+        print(f"{statement:55} CLI {word(not failed)}")
+        if failed != expected:
+            changed.append(statement)
+
     if changed:
         sys.exit(f"Results changed for {changed}. Review the conclusions before publishing.")
 
-    REPORT_PATH.write_text(build_report(rows, version), encoding="utf-8")
+    REPORT_PATH.write_text(build_report(rows, statements, version), encoding="utf-8")
     print(f"\nWrote {REPORT_PATH.relative_to(ROOT)}")
 
 
